@@ -46,6 +46,7 @@ Everything is monthly, December 2004 to October 2026, from free sources (no API 
   - with the default settings, the app's metrics equal `run_all`'s own table exactly
   - the results match the notebook's saved Table 1, and each control matches its Table 2 row
   - Jan–Dec 2022 matches the "Only 2022" row
+  - the data behind every chart equal what the notebook's figure functions plot (the app draws them with Plotly; the notebook keeps its matplotlib figures)
 
 ## Files
 | File | Purpose |

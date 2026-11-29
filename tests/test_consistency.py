@@ -129,3 +129,36 @@ def test_snapshot_has_notebook_sample(data):
     assert prices_usd.index[0] == pd.Timestamp(strategy.START)
     assert prices_usd.index[-1] == pd.Timestamp(strategy.END) - pd.DateOffset(months=1)
     assert prices_usd.notna().all().all() and eurusd.notna().all() and rates.notna().all().all()
+
+
+def test_chart_data_equal_notebook_figure_functions(data, full_period):
+    """Default settings, full sample: the data behind the app's Plotly charts are exactly the numbers the
+    notebook's figure functions plot (they return them). Calendar years: the notebook's section 3.13 code."""
+    import matplotlib.pyplot as plt
+    strategy.SHOW_FIGURES = False
+    run = run_app(data)
+    full = app.slice_results(run, *full_period)
+    try:
+        nb_growth = strategy.plot_growth(run['results'])
+        nb_drawdowns = strategy.plot_drawdowns(run['results'])
+        nb_weights = strategy.plot_weights(run['results'], strategy.ASSETS)
+        nb_vol, _ = strategy.plot_rolling_risk(run['results'], run['rf'], window=36)
+        nb_beta = strategy.plot_rolling_beta(run['results'], run['rf'], window=36)
+    finally:
+        plt.close('all')
+    growth = app.growth_data(full)
+    for name in app.PORTFOLIOS:
+        pd.testing.assert_series_equal(growth[name], nb_growth[name])
+    pd.testing.assert_frame_equal(app.drawdown_data(full), nb_drawdowns)
+    pd.testing.assert_frame_equal(app.weights_data(full, strategy.ASSETS), nb_weights)
+    vol, beta = app.rolling_data(run, *full_period)
+    pd.testing.assert_frame_equal(vol, nb_vol)
+    pd.testing.assert_frame_equal(beta, nb_beta)
+    # notebook section 3.13, verbatim
+    res = run['results']
+    net = pd.DataFrame({name: res[name]['net'] for name in ['Strategy', '1/n', '60/40']})
+    yearly_net = (1 + net).groupby(net.index.year).prod() - 1
+    yearly_net.index = [str(y) if y < 2026 else '2026 (Jan-Oct)' for y in yearly_net.index]
+    ours = app.calendar_data(full)
+    assert list(ours.index[:-1]) == list(yearly_net.index[:-1]) and ours.index[-1] == '2026 (Jan–Oct)'
+    np.testing.assert_array_equal(ours.values, yearly_net.values)
