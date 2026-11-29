@@ -42,7 +42,8 @@ FONT = "Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif"         
 HOVER_TEXT = {**PALETTE, '1/n': '#2C6CA6'}  # hover text colour: a darker shade of the light 1/n blue
 HOVER_BOX = 'rgba(255,255,255,0.85)'
 STRESS_YEARS = (2008, 2020, 2022)
-STAGGER = {2022: 12}                        # px: 2022 sits 2 years after 2020, so its label is offset (narrow screens)
+# 2020 and 2022 are only two years apart: their labels lean apart (same height) so they never touch on narrow screens
+LABEL_ANCHOR = {2020: dict(xanchor='right', xshift=6), 2022: dict(xanchor='left', xshift=-6)}
 PLOT_CONFIG = {'displayModeBar': False}
 
 ABOUT = '''
@@ -283,8 +284,8 @@ def shade_years(fig, first, last, label=True, row=None, col=None):
         fig.add_vrect(x0=a, x1=b, fillcolor=SHADE, opacity=1, line_width=0, layer='below', row=row, col=col)
         if label:
             fig.add_annotation(x=a + (b - a) / 2, y=1, yref='y domain', yanchor='top', text=str(year),
-                               yshift=-STAGGER.get(year, 0), showarrow=False, font=dict(size=10, color=MUTED),
-                               row=row, col=col)
+                               showarrow=False, font=dict(size=10, color=MUTED), row=row, col=col,
+                               **LABEL_ANCHOR.get(year, {}))
 
 
 def headroom(lo, hi, top=0.14, bottom=0.05):
@@ -400,14 +401,14 @@ def weights_chart(res, assets, subtitle):
         fig.add_shape(type='rect', x0=a, x1=b, y0=1.015, y1=1.03, xref='x', yref='paper',
                       fillcolor=MUTED, line_width=0)
         fig.add_annotation(x=a + (b - a) / 2, y=1.035, yref='paper', yanchor='bottom', text=str(year),
-                           yshift=STAGGER.get(year, 0), showarrow=False, font=dict(size=10, color=MUTED))
+                           showarrow=False, font=dict(size=10, color=MUTED), **LABEL_ANCHOR.get(year, {}))
     last_w = held.iloc[-1]                               # direct labels at the right end, mid-band
     mid = last_w.cumsum() - last_w / 2
     for asset in assets:
         fig.add_annotation(x=last, y=mid[asset], text=f'{asset}  {last_w[asset]:.0%}', xanchor='left', xshift=8,
                            showarrow=False, font=dict(size=12, color=INK))
     style(fig, 'Strategy weights held each month', subtitle, height=420, legend='bottom', right=88, bottom=80,
-          top=58, source=strategy.SOURCE + ' Grey bars above the chart: 2008, 2020, 2022.')
+          top=44, source=strategy.SOURCE + ' Grey bars above the chart: 2008, 2020, 2022.')
     fig.update_layout(hovermode='x unified', legend=dict(traceorder='normal'))
     fig.update_yaxes(range=[0, 1], tickformat='.0%', showgrid=False)
     fig.update_xaxes(range=[first, last])
