@@ -1,0 +1,11 @@
+# Theme matching the chart palette in strategy.py (PALETTE['Strategy'], INK).
+[theme]
+base = "light"
+primaryColor = "#1D4F91"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F5F7"
+textColor = "#1F1F1F"
+font = "sans-serif"
+
+[browser]
+gatherUsageStats = false

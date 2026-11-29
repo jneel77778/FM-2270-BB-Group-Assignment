@@ -40,6 +40,47 @@ DEFENSIVE_DEFAULT = strategy.ASSETS[-1]     # 'TIP'
 
 _plot_lock = threading.Lock()               # pyplot keeps global state: draw one figure at a time
 
+ABOUT = '''
+**Method** (the notebook's code, unchanged)
+- **Rule:** each month every ETF gets a weight proportional to 1 / its volatility, so steadier assets get more weight.
+  Universe: SPY (US equities), EFA (international equities), VNQ (US real estate), GLD (gold), IEF (7–10-year
+  Treasuries) and TIP (inflation-linked Treasuries; TLT as an alternative).
+- **Window:** volatility is the standard deviation of the last 36 monthly EUR returns (12 to 60 selectable). The
+  window starts with 12 months and grows to its full length, so the strategy is live from Jan 2006.
+- **Timing:** weights are set at the end of a month with data up to that month only and held during the next
+  month, so no future information is used.
+- **Rebalancing:** back to the target weights every month (or every quarter); in between, weights drift with prices.
+- **Costs:** a flat cost in basis points of the amount bought plus sold at each rebalancing, deducted from the
+  next month's return. All figures are net of these costs.
+- **Currency:** all returns are in EUR. Hedged assets earn their USD return plus the difference between the EUR
+  and USD 3-month rates; unhedged assets also carry the USD/EUR exchange-rate move.
+
+**Benchmarks:** *1/n* holds the same six ETFs in equal weights; *60/40* holds 60% SPY and 40% AGG (US investment-grade
+bonds). Both use the same currency treatment, rebalancing and costs. Alpha, beta and the information ratio are
+measured against 60/40; Sharpe ratios use the EUR 3-month rate (Euribor) as the cash return.
+
+**Data:** monthly, {first} – {last}: ETF adjusted closes (dividends included) and EURUSD from Yahoo Finance, the
+3-month Euribor from the ECB and the USD 3-month interbank rate from FRED; interest rates are lagged one month.
+The app uses the data snapshot of {snapshot_date}, the same data as the prospectus; *Load latest data* downloads
+the series again.
+
+**Thesis check** (all four must hold; fixed before looking at the results):
+1. volatility below both benchmarks
+2. maximum drawdown smaller than both benchmarks
+3. Sharpe ratio not more than one standard error below 60/40 (standard error per Lo, 2002)
+4. beta against 60/40 below 1
+
+**What the prospectus finds (default settings):** lower volatility and smaller drawdowns than both benchmarks at a
+similar risk-adjusted return; no evidence of alpha (t ≈ {t_base}); much smaller losses in 2008, no extra protection
+in 2022.
+
+**Main limitations**
+- 2022: stocks and bonds fell together, so the large bond weights did not cushion the losses.
+- Inverse-volatility weights ignore correlations between the assets; they only look at each asset on its own.
+- Volatility is estimated from the past and can change quickly; costs are a flat estimate (no taxes or market impact).
+- This is a backtest on one historical period for a university project, not investment advice.
+'''
+
 
 # ---------------------------------------------------------------- data and results (cached)
 
@@ -72,7 +113,9 @@ def choose_data():
     Returns (data, source, snapshot date)."""
     snapshot, snapshot_date = get_snapshot()
     if st.button('Load latest data', width='stretch',
-                 help='Download the data again from Yahoo Finance, ECB and FRED with the notebook\'s load_data.'):
+                 help='Download the same series again from Yahoo Finance, ECB and FRED with the notebook\'s '
+                      'load_data (up to a minute). The sample period does not change; Yahoo\'s adjusted prices '
+                      'can differ very slightly from the snapshot.'):
         with st.spinner('Downloading from Yahoo Finance, ECB and FRED; may take up to a minute'):
             try:
                 get_live_data()
@@ -248,19 +291,36 @@ def main():
     # ---- sidebar
     with controls:
         st.header('Assumptions')
-        st.button('Reset to prospectus defaults', on_click=reset, width='stretch')
+        st.button('Reset to prospectus defaults', on_click=reset, width='stretch',
+                  help='Back to the settings of the prospectus: bonds hedged, 36-month window, monthly '
+                       'rebalancing, 10 bps trading cost, TIP, full period.')
         fx_mode = st.radio('Currency treatment', list(FX_OPTIONS), format_func=FX_OPTIONS.get, key='fx_mode',
-                           help='Hedged returns earn the USD return plus the EUR–USD rate difference.')
+                           help='All ETFs trade in USD. Unhedged: the EUR return includes the USD/EUR exchange-rate '
+                                'move. Hedged: the exchange-rate move is removed and the return gains (or loses) the '
+                                'difference between the EUR and USD 3-month interest rates. Applies to every portfolio, '
+                                'including the benchmarks.')
         window = st.select_slider('Volatility window (months)', WINDOWS, key='window',
-                                  help='Window for each asset\'s volatility; it expands from 12 months '
-                                       'until it reaches this length, then rolls.')
+                                  help='How many past months of returns are used to estimate each asset\'s volatility. '
+                                       'Shorter windows react faster but trade more. The window starts at 12 months '
+                                       'and grows to the chosen length, so every setting starts in Jan 2006.')
         rebalance = st.radio('Rebalancing', list(REBAL_OPTIONS), format_func=REBAL_OPTIONS.get,
-                             key='rebalance', horizontal=True)
-        cost_bps = st.slider('Trading cost (bps per unit traded)', 0, 50, step=5, key='cost_bps')
-        defensive = st.radio('Defensive bond', list(BOND_OPTIONS), format_func=BOND_OPTIONS.get, key='defensive')
+                             key='rebalance', horizontal=True,
+                             help='How often the portfolio is brought back to its target weights. Quarterly: at the '
+                                  'end of March, June, September and December; in between, the weights drift with '
+                                  'prices. The benchmarks are rebalanced on the same schedule.')
+        cost_bps = st.slider('Trading cost (bps per unit traded)', 0, 50, step=5, key='cost_bps',
+                             help='Cost of trading, in basis points of the amount bought plus sold (100 bps = 1%). '
+                                  'Charged at every rebalancing, for all three portfolios; the first purchase is free.')
+        defensive = st.radio('Defensive bond', list(BOND_OPTIONS), format_func=BOND_OPTIONS.get, key='defensive',
+                             help='The second bond ETF next to IEF (7–10-year Treasuries): TIP holds inflation-linked '
+                                  'Treasuries, TLT holds 20+-year Treasuries, which are more sensitive to interest rates.')
         st.subheader('Period')
-        start = st.selectbox('Start', months, key='start', format_func=lambda d: f'{d:%b %Y}')
-        end = st.selectbox('End', months, key='end', format_func=lambda d: f'{d:%b %Y}')
+        start = st.selectbox('Start', months, key='start', format_func=lambda d: f'{d:%b %Y}',
+                             help='First month shown. The backtest always starts in Jan 2006; a later start shows '
+                                  'that part of it, as the notebook\'s sub-period rows do.')
+        end = st.selectbox('End', months, key='end', format_func=lambda d: f'{d:%b %Y}',
+                           help=f'Last month shown (the data end in {last_month:%b %Y}). The period must be at least '
+                                f'{MIN_MONTHS} months long.')
         st.caption(f'The strategy is live from {first_month:%b %Y}; a later start shows that part of the '
                    'same backtest, as in the notebook\'s sub-period rows.')
 
@@ -270,11 +330,10 @@ def main():
     # ---- header
     st.title('Inverse-volatility portfolio for a euro family office')
     st.markdown(
-        'The strategy holds six ETFs (US and international equities, real estate, gold and two US bond funds) '
-        'with weights proportional to **1 / volatility**, rebalanced monthly; returns are in **EUR**, with the '
-        'bond ETFs hedged against the dollar. It is compared with an equal-weight portfolio (1/n) and a 60/40 '
-        'stock–bond portfolio. **The default settings reproduce the prospectus (Table 1).** '
-        'Change an assumption in the sidebar to see how performance and the benchmark comparison respond.')
+        'A backtest for a family office that measures its wealth in euros. The portfolio holds six ETFs with '
+        'weights proportional to **1 / volatility**, with the bond ETFs hedged into EUR, and is compared with an '
+        'equal-weight portfolio (1/n) and a 60/40 stock–bond portfolio. '
+        '**The default settings reproduce the prospectus (Table 1)**; change an assumption in the sidebar to test it.')
     if st.session_state.get('live_failed'):
         st.warning(f'Live download failed; showing data snapshot from {snapshot_date}.')
     if is_default:
@@ -298,18 +357,23 @@ def main():
     s, b = metrics.loc['Strategy'], metrics.loc['60/40']
     pp = lambda x: f'{x * 100:+.2f} pp vs 60/40'
     c1, c2, c3, c4 = st.columns(4)
-    c1.metric('Mean return (p.a.)', pct(s['mean return (ann.)']), pp(s['mean return (ann.)'] - b['mean return (ann.)']))
+    c1.metric('Mean return (p.a.)', pct(s['mean return (ann.)']), pp(s['mean return (ann.)'] - b['mean return (ann.)']),
+              border=True)
     c2.metric('Volatility (p.a.)', pct(s['volatility (ann.)']), pp(s['volatility (ann.)'] - b['volatility (ann.)']),
-              delta_color='inverse', help='Lower is better: a negative difference is shown in green.')
-    c3.metric('Sharpe ratio', num(s['Sharpe']), f"{s['Sharpe'] - b['Sharpe']:+.2f} vs 60/40")
+              delta_color='inverse', border=True, help='Lower is better: a negative difference is shown in green.')
+    c3.metric('Sharpe ratio', num(s['Sharpe']), f"{s['Sharpe'] - b['Sharpe']:+.2f} vs 60/40", border=True,
+              help='Return above the EUR 3-month rate per unit of volatility.')
     c4.metric('Max drawdown', pct(s['max drawdown']), pp(s['max drawdown'] - b['max drawdown']),
-              help='Drawdowns are negative: a positive difference means a smaller loss than 60/40.')
+              border=True, help='Drawdowns are negative: a positive difference means a smaller loss than 60/40.')
     st.caption(f'Strategy, net of costs; {settings}. Delta = difference to the 60/40 benchmark.')
 
     # ---- 2. growth of EUR 1
     draw(strategy.plot_growth, res, n_months=n_months,
          subtitle=f'Strategy vs 1/n and 60/40, {period}; EUR, {FX_OPTIONS[fx_mode].lower()}, '
                   f'{cost_bps} bps per unit traded')
+    st.caption('How to read: each line is the value of EUR 1 invested at the start of the period, after trading '
+               'costs. A steeper line means a higher return; deeper dips mean larger temporary losses. '
+               'Grey bands mark the stress years 2008, 2020 and 2022 where they fall in the period.')
 
     # ---- 3. metrics table and 4. thesis check, side by side
     left, right = st.columns([3, 2], gap='large')
@@ -321,10 +385,10 @@ def main():
         if n_months < 36:
             st.caption('**Short period:** Sharpe, alpha and t-stats are statistically unreliable over few months.')
 
-    with right:
+    with right, st.container(border=True):
         st.subheader('Thesis check')
         row = thesis_check(metrics)
-        mark = lambda ok: '✓' if ok else '✗'
+        mark = lambda ok: ':green[✓]' if ok else ':red[✗]'
         checks = [
             (row['lower vol'], 'Volatility below both benchmarks',
              f"{pct(row['volatility (ann.)'])} vs 1/n {pct(row['vol 1/n'])}, 60/40 {pct(row['vol 60/40'])}"),
@@ -337,16 +401,20 @@ def main():
             (row['beta < 1'], 'Beta below 1', f"beta vs 60/40 = {num(row['beta'])}"),
         ]
         for ok, label, detail in checks:
-            st.markdown(f'**{mark(ok)} {label}**  \n{detail}')
+            st.markdown(f'{mark(ok)} **{label}**  \n{detail}')
         if row['thesis holds']:
             st.success('Thesis holds')
         else:
             st.error('Thesis does not hold in this setting')
+        st.caption('The thesis: lower risk than both benchmarks at a similar risk-adjusted return. All four '
+                   'criteria must hold; they were fixed before looking at the results (notebook, Table 2).')
 
     # ---- 5. drawdowns and weights
     tab_dd, tab_w = st.tabs(['Drawdowns', 'Weights'])
     with tab_dd:
         draw(strategy.plot_drawdowns, res, n_months=n_months)
+        st.caption('How to read: how far each portfolio was below its highest value so far, after costs. 0% means '
+                   'a new high; the dot marks the worst point, the maximum drawdown in the table.')
     with tab_w:
         assets = run['params']['assets']
         bonds = ', '.join(a for a in assets if a in strategy.BOND_ASSETS)
@@ -354,6 +422,15 @@ def main():
                  'hedged': 'all assets hedged into EUR'}[fx_mode]
         draw(strategy.plot_weights, res, assets, n_months=n_months,
              subtitle=f'Inverse-volatility weights after drift; {hedge}; {window}-month window')
+        st.caption('How to read: the share of each ETF in the strategy every month, including the drift between '
+                   'rebalancing dates. Assets with lower recent volatility, usually the bond ETFs, get larger shares.')
+
+    # ---- about this app
+    base = period_metrics(get_results(strategy.FX_MODE, strategy.WINDOW, strategy.REBAL, strategy.COST_BPS,
+                                      DEFENSIVE_DEFAULT, data_tag, data), first_month, last_month)
+    with st.expander('About this app'):
+        st.markdown(ABOUT.format(snapshot_date=snapshot_date, first=f'{first_month:%b %Y}', last=f'{last_month:%b %Y}',
+                                 t_base=num(base.loc['Strategy', 'alpha t-stat'], 1)))
 
     # ---- 6. footer
     st.divider()
