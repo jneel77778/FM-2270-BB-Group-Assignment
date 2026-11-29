@@ -371,9 +371,11 @@ def calendar_chart(res):
             hovertemplate=f'<b>{name}: %{{y:.1%}}</b><extra></extra>',
             hoverlabel=dict(bgcolor=HOVER_BOX, bordercolor=color, font=dict(color=HOVER_TEXT[name]))))
     labels = list(yearly.index)
-    for i, label in enumerate(labels):                   # stress years: grey band behind the bars
+    for i, label in enumerate(labels):                   # stress years: grey band behind the bars, labelled at the top
         if int(label[:4]) in STRESS_YEARS:
             fig.add_vrect(x0=i - 0.5, x1=i + 0.5, fillcolor=SHADE, opacity=1, line_width=0, layer='below')
+            fig.add_annotation(x=i, y=1, xref='x', yref='y domain', yanchor='top', text=label[:4],
+                               showarrow=False, font=dict(size=10, color=MUTED))
     lo, hi = float(yearly.min().min()), float(yearly.max().max())
     fig.add_hline(y=0, line=dict(color='#9A9A9A', width=1))
     style(fig, 'Net return in each calendar year',
@@ -381,7 +383,7 @@ def calendar_chart(res):
           right=60, bottom=104)
     fig.update_layout(barmode='group', bargap=0.25, bargroupgap=0.05)
     fig.update_xaxes(type='category', showspikes=False, ticks='', tickangle=-45 if len(labels) > 8 else 0)
-    fig.update_yaxes(range=headroom(min(lo, 0), max(hi, 0), top=0.08, bottom=0.08), tickformat=pct_format(lo, hi))
+    fig.update_yaxes(range=headroom(min(lo, 0), max(hi, 0), top=0.14, bottom=0.08), tickformat=pct_format(lo, hi))
     return fig
 
 
