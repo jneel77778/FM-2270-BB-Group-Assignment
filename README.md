@@ -3,17 +3,19 @@ Group Assignment (Group BB) for the 2270 Financial Modelling course at Nova SBE 
 
 ## Inverse-volatility portfolio for a euro family office: interactive app
 
-The app shows the backtest from our notebook **`fm_project_JN.ipynb`**: a portfolio of six ETFs (SPY, EFA, VNQ, GLD, IEF, TIP) weighted by inverse volatility, measured in EUR with the bond ETFs hedged against the dollar, compared with an equal-weight portfolio (1/n) and a 60/40 portfolio (SPY/AGG). You can change one assumption at a time (currency treatment, volatility window, rebalancing frequency, trading cost, defensive bond, period) and see:
+The app shows the backtest from our project notebook (submitted with the prospectus): a portfolio of six ETFs (SPY, EFA, VNQ, GLD, IEF, TIP) weighted by inverse volatility, measured in EUR with the bond ETFs hedged against the dollar, compared with an equal-weight portfolio (1/n) and a 60/40 portfolio (SPY/AGG). You can change one assumption at a time (currency treatment, volatility window, rebalancing frequency, trading cost, defensive bond, period) and see:
 
 - the key figures against 60/40 (mean return, volatility, Sharpe ratio, maximum drawdown)
 - the growth of EUR 1
+- calendar-year returns
 - the full metrics table for Strategy, 1/n and 60/40
 - the four-part thesis check from the notebook's Table 2
 - drawdowns and weights over time
+- risk over time (rolling volatility and beta)
 
 **The default settings reproduce the prospectus (Table 1 of the notebook).**
 
-**Live app:** _link to follow after deployment on Streamlit Community Cloud_
+**Live app:** https://fm-2270-bb-group-assignment.streamlit.app/
 
 > The free Streamlit Community Cloud app goes to sleep when it isn't used. The first visit may take a minute while it wakes up.
 

@@ -1,6 +1,6 @@
 """Streamlit app for the FM group project (2270 Financial Modelling, Nova SBE).
 
-The calculations are the notebook's own functions (strategy.py, copied verbatim from fm_project_JN.ipynb).
+The calculations are the notebook's own functions (strategy.py, copied verbatim from the project notebook).
 The app adds no finance logic: it calls run_all for the chosen settings, slices the results to the chosen
 period and recomputes perf_stats on that slice, exactly as the notebook's Table 2 sub-period rows do.
 The charts are drawn with Plotly in the style of the notebook's figures; their data come from the same
@@ -594,7 +594,7 @@ def main():
     pp = lambda x: f'{x * 100:+.2f} pp vs 60/40'
     c1, c2, c3, c4 = st.columns(4)
     c1.metric('Mean return (p.a.)', pct(s['mean return (ann.)']), pp(s['mean return (ann.)'] - b['mean return (ann.)']),
-              border=True)
+              border=True, help='Average monthly return × 12, in EUR, net of trading costs.')
     c2.metric('Volatility (p.a.)', pct(s['volatility (ann.)']), pp(s['volatility (ann.)'] - b['volatility (ann.)']),
               delta_color='inverse', border=True, help='Lower is better: a negative difference is shown in green.')
     c3.metric('Sharpe ratio', num(s['Sharpe']), f"{s['Sharpe'] - b['Sharpe']:+.2f} vs 60/40", border=True,
@@ -681,7 +681,7 @@ def main():
     st.caption(
         f'All figures net of trading costs, in EUR, from monthly data. {data_note} '
         f'Sources: Yahoo Finance (ETF prices, EURUSD), ECB (Euribor 3M), FRED (USD 3M interbank rate). '
-        f'Source code and notebook: [GitHub repository]({REPO_URL}).  \n'
+        f'Source code: [GitHub repository]({REPO_URL}).  \n'
         'Backtest for a university project; not investment advice.')
 
 

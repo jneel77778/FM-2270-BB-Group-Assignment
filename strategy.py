@@ -1,4 +1,4 @@
-# strategy.py: copied from the notebook fm_project_JN.ipynb (version of 29 Nov 2026).
+# strategy.py: copied from the project notebook (version of 29 Nov 2026).
 # The code below is the notebook's code, cell by cell, unchanged except for the changes listed in
 # app-build-spec.md section 2: display() -> print(), SHOW_FIGURES switch in finish(), this header.
 # Do not edit the strategy here: change the notebook and copy again.
