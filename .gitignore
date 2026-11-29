@@ -225,3 +225,6 @@ __marimo__/
 # Project
 figures/
 .venv/
+
+# Local Claude Code settings
+.claude/settings.local.json
