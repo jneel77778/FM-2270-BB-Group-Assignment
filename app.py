@@ -42,8 +42,7 @@ FONT = "Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif"         
 HOVER_TEXT = {**PALETTE, '1/n': '#2C6CA6'}  # hover text colour: a darker shade of the light 1/n blue
 HOVER_BOX = 'rgba(255,255,255,0.85)'
 STRESS_YEARS = (2008, 2020, 2022)
-# 2020 and 2022 are only two years apart: their labels lean apart (same height) so they never touch on narrow screens
-LABEL_ANCHOR = {2020: dict(xanchor='right', xshift=6), 2022: dict(xanchor='left', xshift=-6)}
+year_label = lambda year: f'’{int(year) % 100:02d}'   # two-digit stress-year label, e.g. ’08: centred, never overlapping
 PLOT_CONFIG = {'displayModeBar': False}
 
 ABOUT = '''
@@ -283,9 +282,8 @@ def shade_years(fig, first, last, label=True, row=None, col=None):
             continue
         fig.add_vrect(x0=a, x1=b, fillcolor=SHADE, opacity=1, line_width=0, layer='below', row=row, col=col)
         if label:
-            fig.add_annotation(x=a + (b - a) / 2, y=1, yref='y domain', yanchor='top', text=str(year),
-                               showarrow=False, font=dict(size=10, color=MUTED), row=row, col=col,
-                               **LABEL_ANCHOR.get(year, {}))
+            fig.add_annotation(x=a + (b - a) / 2, y=1, yref='y domain', yanchor='top', text=year_label(year),
+                               showarrow=False, font=dict(size=10, color=MUTED), row=row, col=col)
 
 
 def headroom(lo, hi, top=0.14, bottom=0.05):
@@ -374,7 +372,7 @@ def calendar_chart(res):
     for i, label in enumerate(labels):                   # stress years: grey band behind the bars, labelled at the top
         if int(label[:4]) in STRESS_YEARS:
             fig.add_vrect(x0=i - 0.5, x1=i + 0.5, fillcolor=SHADE, opacity=1, line_width=0, layer='below')
-            fig.add_annotation(x=i, y=1, xref='x', yref='y domain', yanchor='top', text=label[:4],
+            fig.add_annotation(x=i, y=1, xref='x', yref='y domain', yanchor='top', text=year_label(label[:4]),
                                showarrow=False, font=dict(size=10, color=MUTED))
     lo, hi = float(yearly.min().min()), float(yearly.max().max())
     fig.add_hline(y=0, line=dict(color='#9A9A9A', width=1))
@@ -402,8 +400,8 @@ def weights_chart(res, assets, subtitle):
             continue
         fig.add_shape(type='rect', x0=a, x1=b, y0=1.015, y1=1.03, xref='x', yref='paper',
                       fillcolor=MUTED, line_width=0)
-        fig.add_annotation(x=a + (b - a) / 2, y=1.035, yref='paper', yanchor='bottom', text=str(year),
-                           showarrow=False, font=dict(size=10, color=MUTED), **LABEL_ANCHOR.get(year, {}))
+        fig.add_annotation(x=a + (b - a) / 2, y=1.035, yref='paper', yanchor='bottom', text=year_label(year),
+                           showarrow=False, font=dict(size=10, color=MUTED))
     last_w = held.iloc[-1]                               # direct labels at the right end, mid-band
     mid = last_w.cumsum() - last_w / 2
     for asset in assets:
