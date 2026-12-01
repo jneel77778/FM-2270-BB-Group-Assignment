@@ -17,8 +17,6 @@ The app shows the backtest from our project notebook (submitted with the prospec
 
 **Live app:** https://fm-2270-bb-group-assignment.streamlit.app/
 
-> The free Streamlit Community Cloud app goes to sleep when it isn't used. The first visit may take a minute while it wakes up.
-
 ## Run locally
 Tested with Python 3.13 (pandas 3 needs Python 3.11 or later).
 
