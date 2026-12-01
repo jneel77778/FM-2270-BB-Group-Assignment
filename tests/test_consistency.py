@@ -10,7 +10,7 @@ import pandas as pd
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import app        # noqa: E402  (importing app does not start the page: main() runs only under streamlit)
+import app        # noqa: E402  (main() runs only under streamlit)
 import strategy   # noqa: E402
 
 PCT_TOL = 0.05 / 100 + 1e-12     # ±0.05 percentage points (values are decimals)
@@ -66,7 +66,7 @@ _runs = {}
 
 
 def run_app(data, **changes):
-    """run_all for the app's sidebar settings (as get_results; memoised here instead of the Streamlit cache)."""
+    """Run run_all for the given sidebar settings, memoised."""
     settings = {**BASE, **changes}
     key = tuple(sorted(settings.items()))
     if key not in _runs:
@@ -75,7 +75,7 @@ def run_app(data, **changes):
 
 
 def assert_close(actual, expected_shown, col, where):
-    """expected_shown is a printed notebook value: in % for PCT_COLS, as is for ratios."""
+    """Compare with a printed notebook value, in % for PCT_COLS."""
     if pd.isna(expected_shown):
         assert pd.isna(actual), f'{where}: {col}'
     elif col in PCT_COLS:
@@ -85,11 +85,11 @@ def assert_close(actual, expected_shown, col, where):
 
 
 def test_app_metrics_equal_run_all_exactly(data, full_period):
-    """Default settings, full sample: the app's numbers are run_all's own table, exactly."""
+    """With the default settings, the app's metrics equal run_all's table."""
     reference = strategy.run_all(strategy.DEFAULTS, data)['table']
-    run = run_app(data)                                         # the sidebar defaults ...
+    run = run_app(data)
     assert run['params'] == {**strategy.DEFAULTS, 'assets': run['params']['assets']}
-    assert run['params']['assets'] == strategy.ASSETS           # ... are exactly DEFAULTS
+    assert run['params']['assets'] == strategy.ASSETS           # sidebar defaults equal DEFAULTS
     metrics = app.period_metrics(run, *full_period)
     for name in app.PORTFOLIOS:
         expected = reference.loc[(name, 'net'), metrics.columns].astype(float)
@@ -132,8 +132,7 @@ def test_snapshot_has_notebook_sample(data):
 
 
 def test_chart_data_equal_notebook_figure_functions(data, full_period):
-    """Default settings, full sample: the data behind the app's Plotly charts are exactly the numbers the
-    notebook's figure functions plot (they return them). Calendar years: the notebook's section 3.13 code."""
+    """With the default settings, the chart data equal what the notebook's figure functions plot."""
     import matplotlib.pyplot as plt
     strategy.SHOW_FIGURES = False
     run = run_app(data)
@@ -154,7 +153,7 @@ def test_chart_data_equal_notebook_figure_functions(data, full_period):
     vol, beta = app.rolling_data(run, *full_period)
     pd.testing.assert_frame_equal(vol, nb_vol)
     pd.testing.assert_frame_equal(beta, nb_beta)
-    # notebook section 3.13, verbatim
+    # notebook section 3.13
     res = run['results']
     net = pd.DataFrame({name: res[name]['net'] for name in ['Strategy', '1/n', '60/40']})
     yearly_net = (1 + net).groupby(net.index.year).prod() - 1

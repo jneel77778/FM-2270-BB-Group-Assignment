@@ -1,7 +1,6 @@
-"""One-off: download the data with the notebook's load_data and save it to data/.
+"""Download the data with the notebook's load_data and save it to data/.
 
-The app only reads these files if the live download fails (and the tests use them, so they run offline).
-Run from the repository folder:  python make_snapshot.py
+Run once from the repository folder: python make_snapshot.py
 """
 import os
 from datetime import date

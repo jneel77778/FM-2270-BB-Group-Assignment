@@ -1,17 +1,11 @@
 """Streamlit app for the FM group project (2270 Financial Modelling, Nova SBE).
-
-The calculations are the notebook's own functions (strategy.py, copied verbatim from the project notebook).
-The app adds no finance logic: it calls run_all for the chosen settings, slices the results to the chosen
-period and recomputes perf_stats on that slice, exactly as the notebook's Table 2 sub-period rows do.
-The charts are drawn with Plotly in the style of the notebook's figures; their data come from the same
-functions and formulas as the notebook's figure functions (checked in tests/test_consistency.py).
-
-Run locally:  streamlit run app.py
+The calculations are the notebook's functions in strategy.py.
+Run locally: streamlit run app.py
 """
 import os
 
 import matplotlib
-matplotlib.use('Agg')                       # strategy.py imports pyplot; the app never shows a matplotlib figure
+matplotlib.use('Agg')                       # strategy.py imports pyplot; the server has no display
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -23,8 +17,8 @@ import strategy
 REPO_URL = 'https://github.com/jneel77778/FM-2270-BB-Group-Assignment'
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data')
 PORTFOLIOS = ['Strategy', '1/n', '60/40']
-MIN_MONTHS = 12                             # shortest period allowed (12 so that 2022 alone can be shown)
-ROLLING = 36                                # window of the notebook's rolling figures (Figures 4 and 6)
+MIN_MONTHS = 12                             # 12 so that 2022 alone can be shown
+ROLLING = 36                                # same window as the notebook's rolling figures
 
 FX_OPTIONS = {'bonds_hedged': 'Bonds hedged, rest unhedged',
               'unhedged': 'Everything unhedged',
@@ -32,17 +26,17 @@ FX_OPTIONS = {'bonds_hedged': 'Bonds hedged, rest unhedged',
 REBAL_OPTIONS = {'M': 'Monthly', 'Q': 'Quarterly'}
 BOND_OPTIONS = {'TIP': 'TIP (inflation-linked)', 'TLT': 'TLT (long Treasuries)'}
 WINDOWS = [12, 24, 36, 48, 60]
-DEFENSIVE_DEFAULT = strategy.ASSETS[-1]     # 'TIP'
+DEFENSIVE_DEFAULT = strategy.ASSETS[-1]
 
-# Chart style: the notebook's style cell (strategy.py), translated to Plotly
+# Chart style from the notebook's style cell
 PALETTE = strategy.PALETTE
 ASSET_COLORS = {**strategy.ASSET_COLORS, 'TLT': strategy.ASSET_COLORS['TIP']}   # TLT takes TIP's place
 INK, MUTED, GRID, SHADE = strategy.INK, strategy.MUTED, strategy.GRID, strategy.SHADE
-FONT = "Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif"         # strategy.py's font list
-HOVER_TEXT = {**PALETTE, '1/n': '#2C6CA6'}  # hover text colour: a darker shade of the light 1/n blue
+FONT = "Arial, Helvetica, 'Liberation Sans', 'DejaVu Sans', sans-serif"
+HOVER_TEXT = {**PALETTE, '1/n': '#2C6CA6'}  # the light 1/n blue is too pale for text
 HOVER_BOX = 'rgba(255,255,255,0.85)'
 STRESS_YEARS = (2008, 2020, 2022)
-year_label = lambda year: f'’{int(year) % 100:02d}'   # two-digit stress-year label, e.g. ’08: centred, never overlapping
+year_label = lambda year: f'’{int(year) % 100:02d}'   # two digits so the labels fit on narrow screens
 PLOT_CONFIG = {'displayModeBar': False}
 
 ABOUT = '''
@@ -90,7 +84,7 @@ in 2022.
 # ---------------------------------------------------------------- data and results (cached)
 
 def load_snapshot():
-    """The data saved by make_snapshot.py, in the same form load_data returns."""
+    """Load the data saved by make_snapshot.py."""
     read = lambda name: pd.read_csv(os.path.join(DATA_DIR, name), index_col=0, parse_dates=True)
     prices_usd = read('prices_usd.csv')
     eurusd = read('eurusd.csv').iloc[:, 0]
@@ -102,20 +96,18 @@ def load_snapshot():
 
 @st.cache_data(show_spinner=False)
 def get_snapshot():
-    """The committed snapshot: the app's default data (instant, the same data as the prospectus)."""
+    """Return the snapshot data and its date."""
     return load_snapshot()
 
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def get_live_data():
-    """Live data via the notebook's load_data. Only successful downloads are cached: if it fails,
-    the exception reaches the caller, which stays on the snapshot."""
+    """Download the data with load_data. Failed downloads are not cached."""
     return strategy.load_data(strategy.START, strategy.END)
 
 
 def choose_data():
-    """The snapshot by default; live data once 'Load latest data' has succeeded in this session.
-    Returns (data, source, snapshot date)."""
+    """Return (data, source, snapshot date), using live data once 'Load latest data' has succeeded."""
     snapshot, snapshot_date = get_snapshot()
     if st.button('Load latest data', width='stretch',
                  help='Download the same series again from Yahoo Finance, ECB and FRED with the notebook\'s '
@@ -125,7 +117,7 @@ def choose_data():
             try:
                 get_live_data()
                 st.session_state['data_source'], st.session_state['live_failed'] = 'live', False
-            except Exception:             # any failure: network, empty Yahoo columns, a failed check
+            except Exception:             # network errors, empty Yahoo columns or a failed data check
                 st.session_state['data_source'], st.session_state['live_failed'] = 'snapshot', True
     if st.session_state.get('data_source') == 'live':
         st.caption('Using the latest data (live download).')
@@ -136,29 +128,26 @@ def choose_data():
 
 @st.cache_data(show_spinner='Running the backtest…')
 def get_results(fx_mode, window, rebalance, cost_bps, defensive, data_tag, _data):
-    """run_all for one set of assumptions. The live start is always the notebook's (Jan 2006);
-    the chosen period is a slice of these results (see period_metrics). data_tag keys the cache."""
+    """Run run_all for one set of assumptions. data_tag keys the cache."""
     return strategy.run_all(make_params(fx_mode, window, rebalance, cost_bps, defensive), _data)
 
 
 def make_params(fx_mode, window, rebalance, cost_bps, defensive):
-    """The run_all parameters for the sidebar settings (everything else stays at DEFAULTS)."""
+    """Return the run_all parameters for the sidebar settings."""
     assets = [a for a in strategy.ASSETS if a != DEFENSIVE_DEFAULT] + [defensive]
     return {'assets': assets, 'fx_mode': fx_mode, 'window': window, 'min_periods': None,
             'rebalance': rebalance, 'cost_bps': cost_bps}
 
 
-# ---------------------------------------------------------------- period slicing (as Table 2's sub-periods)
+# ---------------------------------------------------------------- period slicing
 
 def slice_results(run, start, end):
-    """The run_all results for Strategy, 1/n and 60/40, cut to the months start..end."""
+    """Return the results of the three portfolios for the months start to end."""
     return {name: run['results'][name].loc[start:end] for name in PORTFOLIOS}
 
 
 def period_metrics(run, start, end):
-    """Net-of-cost metrics for the period, computed with perf_stats on the sliced series, as in the
-    notebook's Table 2 sub-periods (alpha, beta, IR vs 60/40; Sharpe std. error per Lo (2002)).
-    For the full sample this equals run_all's own table."""
+    """Return net-of-cost metrics for the period, computed with perf_stats on the sliced series."""
     res = slice_results(run, start, end)
     rf = run['rf'].loc[start:end]
     bench = res['60/40']['net']
@@ -171,22 +160,21 @@ def period_metrics(run, start, end):
 
 
 def thesis_check(metrics):
-    """The notebook's Table 2 thesis test (strategy.comparison_row) for these metrics.
-    The rows are passed as object dtype because comparison_row stores True/False next to the numbers;
-    with float rows pandas 3 warns about that (the values are the same either way)."""
+    """Return the thesis test for these metrics."""
+    # object rows: comparison_row stores True/False next to numbers, which pandas 3 warns about in float rows
     s, e, b = (metrics.loc[name].astype(object) for name in PORTFOLIOS)
     return strategy.comparison_row(s, e, b)
 
 
-# ---------------------------------------------------------------- chart data (as the notebook's figure functions)
+# ---------------------------------------------------------------- chart data
 
 def growth_data(res):
-    """Growth of EUR 1, net of costs: strategy.cumulative, as in plot_growth."""
+    """Return the growth of EUR 1, net of costs."""
     return {name: strategy.cumulative(res[name]['net']) for name in PORTFOLIOS}
 
 
 def drawdown_data(res):
-    """% below the previous peak, net of costs, as in plot_drawdowns."""
+    """Return the drawdowns from the previous peak, net of costs."""
     drawdowns = {}
     for name in PORTFOLIOS:
         value = strategy.cumulative(res[name]['net'])
@@ -195,8 +183,7 @@ def drawdown_data(res):
 
 
 def calendar_data(res):
-    """Net calendar-year returns, as in the notebook's section 3.13. A year only partly inside the
-    period is labelled with its months, e.g. '2026 (Jan–Oct)'."""
+    """Return net calendar-year returns, labelling partial years with their months."""
     net = pd.DataFrame({name: res[name]['net'] for name in PORTFOLIOS})
     yearly = (1 + net).groupby(net.index.year).prod() - 1
     labels = []
@@ -208,15 +195,15 @@ def calendar_data(res):
 
 
 def weights_data(res, assets):
-    """The weights the strategy held each month (after drift), as in plot_weights."""
+    """Return the weights the strategy held each month, after drift."""
     held = res['Strategy'][[f'w_{a}' for a in assets]].copy()
     held.columns = assets
     return held
 
 
 def rolling_data(run, start, end, window=ROLLING):
-    """Rolling volatility (as plot_rolling_risk) and rolling beta against 60/40 (as plot_rolling_beta), net of
-    costs. Computed on the whole backtest, so each point uses the previous `window` months, then cut to the period."""
+    """Return rolling volatility and rolling beta against 60/40 for the period, net of costs."""
+    # computed on the whole backtest, so the first months of the period also have a full window
     res, rf = run['results'], run['rf']
     vol = pd.DataFrame({name: res[name]['net'].rolling(window).std() * np.sqrt(12) for name in PORTFOLIOS})
     excess = {name: res[name]['net'] - rf for name in PORTFOLIOS}
@@ -226,7 +213,7 @@ def rolling_data(run, start, end, window=ROLLING):
 
 
 def download_csv(res, assets):
-    """Monthly net returns of the three portfolios and the strategy's weights, for the period."""
+    """Return the period's net returns and strategy weights as CSV."""
     out = pd.DataFrame({f'{name} net return': res[name]['net'] for name in PORTFOLIOS})
     held = weights_data(res, assets)
     held.columns = [f'Strategy weight {a}' for a in assets]
@@ -239,19 +226,17 @@ def download_csv(res, assets):
 # ---------------------------------------------------------------- chart style helpers
 
 def style(fig, title, subtitle, height, legend='top', source=strategy.SOURCE, right=24, bottom=40, top=48):
-    """The notebook's figure layout: legend in one row above the plot, light horizontal grid only.
-    Title, grey subtitle and source line are kept in layout.meta and shown by show() as page text above and
-    below the chart, so they wrap on narrow screens (Plotly titles do not wrap)."""
+    """Apply the common figure layout."""
     legends = {'top': dict(y=1.02, yanchor='bottom'), 'bottom': dict(y=-0.09, yanchor='top')}
     fig.update_layout(
-        meta=dict(title=title, subtitle=subtitle, source=source),
+        meta=dict(title=title, subtitle=subtitle, source=source),   # shown as page text by show(): Plotly titles do not wrap
         height=height, paper_bgcolor='white', plot_bgcolor='white',
         font=dict(family=FONT, size=13, color=INK),
         margin=dict(l=60, r=right, t=top, b=bottom),
         showlegend=legend is not None,
         legend=dict(orientation='h', x=0, xanchor='left', font=dict(size=12), bgcolor='rgba(0,0,0,0)',
                     **legends.get(legend or 'top')),
-        hovermode='x', spikedistance=-1,              # default hoverdistance: -1 would hide the date on the axis
+        hovermode='x', spikedistance=-1,              # default hoverdistance: -1 hides the date on the axis
         hoverlabel=dict(bgcolor=HOVER_BOX, font=dict(family=FONT, size=12), namelength=-1),
     )
     fig.update_xaxes(showgrid=False, showline=True, linecolor='#B0B0B0', ticks='outside', tickcolor='#B0B0B0',
@@ -264,7 +249,7 @@ def style(fig, title, subtitle, height, legend='top', source=strategy.SOURCE, ri
 
 
 def line(name, x, y, fmt, legend_name=None, color=None, dash=None, **kw):
-    """A portfolio line with its own hover label: bold value in the line's colour on a light box."""
+    """Return a portfolio line with its own hover label."""
     color = color or PALETTE[name]
     return go.Scatter(
         x=x, y=y, name=legend_name or name, mode='lines',
@@ -274,11 +259,11 @@ def line(name, x, y, fmt, legend_name=None, color=None, dash=None, **kw):
 
 
 def shade_years(fig, first, last, label=True, row=None, col=None):
-    """Light grey band for each stress year inside the chart, labelled at the top (as shade_years)."""
+    """Add a labelled grey band for each stress year in the chart."""
     for year in STRESS_YEARS:
         a = max(pd.Timestamp(f'{year}-01-01'), first)
         b = min(pd.Timestamp(f'{year}-12-31'), last)
-        if (b - a).days < 90:                         # year (almost) outside the chart: skip, as the notebook
+        if (b - a).days < 90:                         # year mostly outside the chart
             continue
         fig.add_vrect(x0=a, x1=b, fillcolor=SHADE, opacity=1, line_width=0, layer='below', row=row, col=col)
         if label:
@@ -287,18 +272,18 @@ def shade_years(fig, first, last, label=True, row=None, col=None):
 
 
 def headroom(lo, hi, top=0.14, bottom=0.05):
-    """y-axis range with space above the data, where the stress-year labels sit (no label on a line)."""
+    """Return a y-axis range with space above the data for the stress-year labels."""
     span = (hi - lo) or abs(hi) or 1.0
     return [lo - bottom * span, hi + top * span]
 
 
 def pct_format(lo, hi):
-    """Whole percents for wide ranges, one decimal for narrow ones (no '-3%' tick for -2.5%)."""
+    """Return a tick format: whole percents for wide ranges, one decimal for narrow ones."""
     return '.0%' if hi - lo >= 0.2 else '.1%'
 
 
 def end_labels(fig, ends, y_range, fmt='{:.2f}', gap=0.06):
-    """Label the last value of each line at its right end, nudged apart (as end_labels)."""
+    """Label the last value of each line at its right end, nudged apart."""
     lo, hi = y_range
     placed = []
     for name, (date, value) in sorted(ends.items(), key=lambda kv: kv[1][1]):
@@ -311,7 +296,7 @@ def end_labels(fig, ends, y_range, fmt='{:.2f}', gap=0.06):
 
 
 def show(fig):
-    """Bold title and grey subtitle above the chart, source line below it (the notebook's figure layout)."""
+    """Show the chart with its title and subtitle above and its source below."""
     meta = fig.layout.meta
     st.markdown(f"**{meta['title']}**  \n:gray[{meta['subtitle']}]")
     st.plotly_chart(fig, width='stretch', theme=None, config=PLOT_CONFIG)
@@ -369,7 +354,7 @@ def calendar_chart(res):
             hovertemplate=f'<b>{name}: %{{y:.1%}}</b><extra></extra>',
             hoverlabel=dict(bgcolor=HOVER_BOX, bordercolor=color, font=dict(color=HOVER_TEXT[name]))))
     labels = list(yearly.index)
-    for i, label in enumerate(labels):                   # stress years: grey band behind the bars, labelled at the top
+    for i, label in enumerate(labels):                   # stress years: grey band behind the bars
         if int(label[:4]) in STRESS_YEARS:
             fig.add_vrect(x0=i - 0.5, x1=i + 0.5, fillcolor=SHADE, opacity=1, line_width=0, layer='below')
             fig.add_annotation(x=i, y=1, xref='x', yref='y domain', yanchor='top', text=year_label(label[:4]),
@@ -421,7 +406,7 @@ def risk_chart(vol, beta):
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.16,
                         subplot_titles=(f'Volatility, % p.a. (previous {ROLLING} months)',
                                         f'Beta against 60/40 (previous {ROLLING} months)'))
-    for annotation in fig.layout.annotations:            # panel titles left-aligned, as the notebook's axes titles
+    for annotation in fig.layout.annotations:            # panel titles left-aligned
         annotation.update(x=0, xanchor='left', font=dict(size=13, color=INK))
     for name in ['60/40', '1/n', 'Strategy']:
         fig.add_trace(line(name, vol.index, vol[name].values, '.2%', legendgroup=name,
@@ -473,13 +458,13 @@ TABLE_ROWS = [('Mean return (% p.a.)', 'mean return (ann.)', pct),
 
 
 def metrics_table(metrics):
-    """The metrics as formatted text: one row per measure, one column per portfolio."""
+    """Return the metrics as text, one row per measure and one column per portfolio."""
     return pd.DataFrame({name: [fmt(metrics.loc[name, col]) for _, col, fmt in TABLE_ROWS]
                          for name in PORTFOLIOS}, index=[label for label, _, _ in TABLE_ROWS])
 
 
 def thesis_table(metrics, row):
-    """The four Table 2 criteria: Test | Strategy | 1/n | 60/40 | Result."""
+    """Return the four thesis criteria as a table."""
     se, threshold = row['Sharpe std. error'], row['Sharpe 60/40'] - row['Sharpe std. error']
     tests = [
         ('Volatility below both benchmarks',
@@ -504,7 +489,7 @@ def result_colour(value):
 def main():
     st.set_page_config(page_title='Inverse-volatility portfolio for a euro family office', layout='wide')
 
-    controls = st.sidebar.container()                 # assumptions first, data section below them
+    controls = st.sidebar.container()                 # filled later, but shown above the data section
     with st.sidebar:
         st.subheader('Data')
         data, source, snapshot_date = choose_data()
