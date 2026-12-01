@@ -1,10 +1,7 @@
-# strategy.py: copied from the project notebook (version of 29 Nov 2026).
-# The code below is the notebook's code, cell by cell, unchanged except for the changes listed in
-# app-build-spec.md section 2: display() -> print(), SHOW_FIGURES switch in finish(), this header.
-# Do not edit the strategy here: change the notebook and copy again.
+# Copied from the project notebook (1 Dec 2026). Change the notebook, not this file.
 
 
-# ---- notebook cell 5 ------------------------------------------------------------
+# --- 1.1 Parameters ---
 # [parameters] Imports and settings
 import time
 import numpy as np
@@ -14,14 +11,14 @@ import yfinance as yf
 
 # --- Sample and universe ---
 START, END   = '2004-12-01', '2026-11-01'       
-ASSETS       = ['SPY', 'EFA', 'VNQ', 'GLD', 'IEF', 'TIP']   # design C; TLT tested in Table 2
+ASSETS       = ['SPY', 'EFA', 'VNQ', 'GLD', 'IEF', 'TIP']   # TLT is tested in Table 2
 BOND_ASSETS  = ['IEF', 'TIP', 'TLT', 'AGG']     # hedged under 'bonds_hedged'
 BENCH_6040   = {'SPY': 0.6, 'AGG': 0.4}
 ALL_TICKERS  = ['SPY', 'EFA', 'VNQ', 'GLD', 'IEF', 'TIP', 'TLT', 'AGG']   # one batched download
 FX_TICKER    = 'EURUSD=X'                       # USD per 1 EUR
 
 # --- Strategy settings ---
-FX_MODE      = 'bonds_hedged'                   # decided base case | 'unhedged' | 'hedged'
+FX_MODE      = 'bonds_hedged'                   # base case | 'unhedged' | 'hedged'
 WINDOW       = 36                               # volatility window in months
 MIN_PERIODS  = min(12, WINDOW)                  # window expands from 12 to 36, then rolls
 REBAL        = 'M'                              # 'M' monthly | 'Q' quarterly (Mar/Jun/Sep/Dec)
@@ -29,19 +26,19 @@ COST_BPS     = 10                               # per unit traded (buys + sells)
 LIVE_START   = '2006-01-01'                     # first month the strategy earns a return
 
 
-# ---- notebook cell 7 ------------------------------------------------------------
+# --- Chart style ---
 # [style] Chart style: colours, fonts and layout helpers used by every figure
 import matplotlib.dates as mdates
 from matplotlib.ticker import PercentFormatter, FuncFormatter
 
-# Colours (checked for colour-blind readers): one per portfolio, one per asset, plus greys for text and grid
+# Colours: one per portfolio, one per asset, plus greys for text and grid
 PALETTE = {'Strategy': '#1D4F91', '1/n': '#5B9BD5', '60/40': '#A8781E'}
 ASSET_COLORS = {'SPY': '#1D4F91', 'EFA': '#6CA6DE', 'VNQ': '#8A5FA8',
                 'GLD': '#C08A2B', 'IEF': '#2E7D52', 'TIP': '#6DC28C'}
 INK, MUTED, GRID, SHADE = '#1F1F1F', '#6B6B6B', '#E4E4E4', '#F0F0F0'
 SOURCE = 'Source: Yahoo Finance, ECB, FRED; group calculations.'
-SHOW_FIGURES = True         # False: the app draws the figures without plt.show()
-SAVE_FIGURES = False        # True: also save every figure as a 300-dpi PNG in a 'figures' folder (for the prospectus)
+SHOW_FIGURES = True         # False: draw the figures without showing them (used by the app)
+SAVE_FIGURES = False        # True: also save every figure as a 300-dpi PNG in a 'figures' folder
 
 plt.rcParams.update({
     'font.family': 'sans-serif', 'font.sans-serif': ['Arial', 'Helvetica', 'Liberation Sans', 'DejaVu Sans'],
@@ -68,7 +65,7 @@ def new_figure(title, subtitle, nrows=1, ncols=1, height=4.2, width=10,
 
 
 def top_legend(ax, ncol=3, **kw):
-    """Legend in one row above the plot, never on top of the data."""
+    """Legend in one row above the plot."""
     ax.legend(loc='lower left', bbox_to_anchor=(0, 1.02), ncol=ncol, borderaxespad=0,
               handlelength=1.8, columnspacing=1.8, **kw)
 
@@ -99,7 +96,7 @@ def shade_years(ax, years=(2008, 2020, 2022), label=True):
 
 
 def end_labels(ax, ends, fmt='{:.2f}', gap=0.06):
-    """Label the last value of each line at its right end, nudged apart so labels never overlap.
+    """Label the last value of each line at its right end, nudged apart to avoid overlaps.
     ends = {name: (date, value)}; gap = minimum distance as a share of the y-axis range."""
     lo, hi = ax.get_ylim()
     min_gap = gap * (hi - lo)
@@ -122,7 +119,7 @@ def finish(fig, name):
         plt.show()
 
 
-# ---- notebook cell 8 ------------------------------------------------------------
+# --- Figures ---
 # [functions] Figures: every chart in the notebook is drawn here, so the results sections stay short.
 # Each function draws one figure, shows it, and returns the numbers it plotted.
 
@@ -327,7 +324,7 @@ def plot_rolling_risk(res, rf, window=36):
     return pd.DataFrame(vol)[cols], pd.DataFrame(sharpe)[cols]
 
 
-# ---- notebook cell 10 ------------------------------------------------------------
+# --- 1.2 inverse_vol_weights ---
 # [functions] 1.2 inverse_vol_weights
 
 def inverse_vol_weights(returns, window=WINDOW, min_periods=MIN_PERIODS):
@@ -343,7 +340,7 @@ def inverse_vol_weights(returns, window=WINDOW, min_periods=MIN_PERIODS):
     return weights[vol.notna().all(axis=1)]
 
 
-# ---- notebook cell 12 ------------------------------------------------------------
+# --- 1.3 backtest ---
 # [functions] 1.3 backtest
 
 def fixed_weights(weights, dates):
@@ -386,7 +383,7 @@ def backtest(returns, target_weights, rebalance=REBAL, cost_bps=COST_BPS, start=
     return out[['gross', 'net', 'turnover', 'cost'] + weight_cols]
 
 
-# ---- notebook cell 15 ------------------------------------------------------------
+# --- 2.1 Retry helper ---
 # [functions] 2.1 Retry helper
 
 def with_retry(download, tries=3,  wait=15):
@@ -414,7 +411,7 @@ def yahoo_close(tickers, start, end):
     return df
 
 
-# ---- notebook cell 17 ------------------------------------------------------------
+# --- 2.2 Interest-rate readers ---
 # [functions] 2.2 Interest-rate readers
 
 def read_fred(series_id):
@@ -433,13 +430,13 @@ def read_ecb(series_key):
     return pd.Series(df['OBS_VALUE'].values, index=dates).sort_index()
 
 
-# ---- notebook cell 19 ------------------------------------------------------------
+# --- 2.3 fill_gaps ---
 # [functions] 2.3 fill_gaps
 
 def fill_gaps(rate, name, start=START, end=END, max_gap=3):
     """Fill blank months inside a rate series with the last known value (no look-ahead)."""
     rate = rate.asfreq('MS')                          # one row per month; a missing month becomes a blank
-    filled = rate.ffill(limit_area='inside')          # last known value; never extends a series past its end
+    filled = rate.ffill(limit_area='inside')          # last known value; a series that ends early is not extended
 
     # go through the sample months (plus one month before, because rates are lagged) and report every fill
     first = pd.Timestamp(start) - pd.DateOffset(months=1)
@@ -457,7 +454,7 @@ def fill_gaps(rate, name, start=START, end=END, max_gap=3):
     return filled
 
 
-# ---- notebook cell 21 ------------------------------------------------------------
+# --- 2.4 load_data ---
 # [functions] 2.4 load_data
 
 def load_data(start=START, end=END):
@@ -490,7 +487,7 @@ def load_data(start=START, end=END):
     return prices[ALL_TICKERS], prices[FX_TICKER], rates
 
 
-# ---- notebook cell 26 ------------------------------------------------------------
+# --- 2.6 to_eur_returns ---
 # [functions] 2.6 to_eur_returns
 
 def to_eur_returns(prices_usd, eurusd, rf_eur, rf_usd, fx_mode=FX_MODE, bond_assets=BOND_ASSETS):
@@ -514,7 +511,7 @@ def to_eur_returns(prices_usd, eurusd, rf_eur, rf_usd, fx_mode=FX_MODE, bond_ass
     return returns.iloc[1:]                              # the first month has no return
 
 
-# ---- notebook cell 38 ------------------------------------------------------------
+# --- 3.2 perf_stats ---
 # [functions] 3.2 perf_stats
 
 def perf_stats(r, bench, rf, turnover=None):
@@ -561,7 +558,7 @@ def perf_stats(r, bench, rf, turnover=None):
     })
 
 
-# ---- notebook cell 44 ------------------------------------------------------------
+# --- 3.5 run_all ---
 # [functions] 3.5 run_all
 
 DEFAULTS = {'assets': ASSETS, 'fx_mode': FX_MODE, 'window': WINDOW, 'min_periods': None,
@@ -620,7 +617,7 @@ def run_all(params=None, data=None):
             'rf': rf, 'table': pd.DataFrame(rows).T}
 
 
-# ---- notebook cell 63 (Table 2: thesis-test definitions only) --------------------
+# --- 3.14 Thesis test (definitions from the Table 2 cell) ---
 key = ['mean return (ann.)', 'volatility (ann.)', 'Sharpe', 'Sharpe std. error', 'alpha (ann.)', 'alpha t-stat',
        'beta', 'information ratio', 'max drawdown', 'avg annual turnover']
 tests = ['lower vol', 'smaller drawdown', 'Sharpe not worse', 'beta < 1']
@@ -632,7 +629,7 @@ def comparison_row(s, e, b):
         row[f'vol {label}'] = bm['volatility (ann.)']
         row[f'max drawdown {label}'] = bm['max drawdown']
         row[f'Sharpe {label}'] = bm['Sharpe']
-    # Thesis test, defined before looking at the results
+    # Thesis test (Table 2)
     row['lower vol'] = row['volatility (ann.)'] < min(row['vol 1/n'], row['vol 60/40'])
     row['smaller drawdown'] = row['max drawdown'] > max(row['max drawdown 1/n'], row['max drawdown 60/40'])     # drawdowns are negative
     row['Sharpe not worse'] = row['Sharpe'] >= row['Sharpe 60/40'] - row['Sharpe std. error']  # one-sided, 1 SE
