@@ -17,7 +17,7 @@ PCT_TOL = 0.05 / 100 + 1e-12     # ±0.05 percentage points (values are decimals
 RATIO_TOL = 0.005 + 1e-12        # ±0.005 for ratios
 PCT_COLS = ['mean return (ann.)', 'volatility (ann.)', 'alpha (ann.)', 'max drawdown', 'avg annual turnover']
 
-# Expected values: the saved output of the project notebook (version of 29 Nov 2026), section 3.7 Table 1,
+# Expected values: the saved output of the project notebook (version of 2 Dec 2026), section 3.7 Table 1,
 # net-of-cost rows, Jan 2006 – Oct 2026, as printed there (rounded to 2 decimals; % values in %).
 TABLE1_NET = {
     #             mean    vol   Sharpe  alpha  t-stat  beta    IR     max DD  turnover
